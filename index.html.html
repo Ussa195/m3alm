@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>منصة الحرفيين</title>
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            background: linear-gradient(#eef2f3, #dfe9f3);
+            padding: 30px;
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #1e3c72;
+            font-size: 32px;
+        }
+        .container {
+            background: #ffffffcc;
+            backdrop-filter: blur(6px);
+            padding: 25px;
+            margin-bottom: 25px;
+            border-radius: 15px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+            transition: 0.3s;
+        }
+        .container:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 26px rgba(0,0,0,0.15);
+        }
+        input, button {
+            padding: 12px;
+            margin: 7px 0;
+            width: 100%;
+            border-radius: 10px;
+            border: 1px solid #ccc;
+            font-size: 16px;
+        }
+        input {
+            background: #fafafa;
+        }
+        button {
+            background: #1e3c72;
+            color: white;
+            font-size: 17px;
+            border: none;
+            cursor: pointer;
+            transition: 0.25s;
+        }
+        button:hover {
+            background: #163560;
+        }
+        .result {
+            margin-top: 12px;
+            padding: 15px;
+            background: #f0f4ff;
+            border-left: 4px solid #1e3c72;
+            border-radius: 12px;
+            font-size: 15px;
+        }
+        .thumb {
+            width: 80px;
+            height: 80px;
+            object-fit: cover;
+            border-radius: 10px;
+            margin: 6px;
+            border: 2px solid #1e3c72;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+    </style>
+</head>
+<body>
+    <h1>منصة تسجيل الحرفيين والبحث عن الخدمات</h1>
+
+    <div class="container">
+        <h2>تسجيل حرفي</h2>
+        <input id="name" type="text" placeholder="اسم الحرفي" />
+        <input id="skill" type="text" placeholder="الحرفة" />
+        <input id="city" type="text" placeholder="المدينة" />
+        <input id="phone" type="text" placeholder="رقم الهاتف" />
+
+        <p>صور الحرفي (5 صور كحد أقصى):</p>
+        <input id="images" type="file" accept="image/*" multiple />
+        <div id="preview"></div>
+
+        <button onclick="registerArtisan()">تسجيل</button>
+        <p id="registerMsg"></p>
+    </div>
+
+    <div class="container">
+        <h2>بحث عن حرفي</h2>
+        <input id="searchSkill" type="text" placeholder="اكتب اسم الحرفة" />
+        <button onclick="searchArtisans()">بحث</button>
+        <div id="results"></div>
+    </div>
+
+    <div class="container">
+        <button onclick="clearAll()" style="background:#c62828">مسح جميع البيانات</button>
+    </div>
+
+    <script>
+        let artisans = JSON.parse(localStorage.getItem('artisans')) || [];
+
+        const imgInput = document.getElementById('images');
+        const preview = document.getElementById('preview');
+
+        function saveData() {
+            localStorage.setItem('artisans', JSON.stringify(artisans));
+        }
+
+        imgInput.addEventListener('change', () => {
+            preview.innerHTML = '';
+            const files = Array.from(imgInput.files).slice(0, 5);
+            files.forEach(file => {
+                const reader = new FileReader();
+                reader.onload = e => {
+                    const img = document.createElement('img');
+                    img.src = e.target.result;
+                    img.className = 'thumb';
+                    preview.appendChild(img);
+                };
+                reader.readAsDataURL(file);
+            });
+        });
+
+        function registerArtisan() {
+            const name = document.getElementById('name').value.trim();
+            const skill = document.getElementById('skill').value.trim();
+            const city = document.getElementById('city').value.trim();
+            const phone = document.getElementById('phone').value.trim();
+            const files = Array.from(imgInput.files).slice(0, 5);
+
+            if (!name || !skill || !city || !phone) {
+                document.getElementById('registerMsg').innerText = "يرجى إدخال جميع المعلومات";
+                return;
+            }
+
+            const readers = files.map(file => new Promise(resolve => {
+                const r = new FileReader();
+                r.onload = e => resolve(e.target.result);
+                r.readAsDataURL(file);
+            }));
+
+            Promise.all(readers).then(imgData => {
+                artisans.push({ name, skill, city, phone, images: imgData });
+                saveData();
+
+                document.getElementById('registerMsg').innerText = "تم التسجيل بنجاح";
+                document.getElementById('name').value = '';
+                document.getElementById('skill').value = '';
+                document.getElementById('city').value = '';
+                document.getElementById('phone').value = '';
+                imgInput.value = '';
+                preview.innerHTML = '';
+            });
+        }
+
+        function searchArtisans() {
+            const searchSkill = document.getElementById('searchSkill').value.trim();
+            const resultsDiv = document.getElementById('results');
+            resultsDiv.innerHTML = '';
+
+            if (!searchSkill) {
+                resultsDiv.innerHTML = '<p class="result">يرجى إدخال الحرفة للبحث</p>';
+                return;
+            }
+
+            const results = artisans.filter(a => a.skill.includes(searchSkill));
+
+            if (results.length === 0) {
+                resultsDiv.innerHTML = '<p class="result">لا توجد نتائج مطابقة</p>';
+                return;
+            }
+
+            results.forEach(a => {
+                const item = document.createElement('div');
+                item.className = 'result';
+                item.innerHTML = `<strong>الاسم:</strong> ${a.name}<br>
+                                  <strong>الحرفة:</strong> ${a.skill}<br>
+                                  <strong>المدينة:</strong> ${a.city}<br>
+                                  <strong>الهاتف:</strong> ${a.phone}<br>`;
+
+                a.images.forEach(imgSrc => {
+                    const img = document.createElement('img');
+                    img.src = imgSrc;
+                    img.className = 'thumb';
+                    item.appendChild(img);
+                });
+
+                resultsDiv.appendChild(item);
+            });
+        }
+
+        function clearAll() {
+            if(confirm("هل أنت متأكد من مسح جميع البيانات؟")){
+                localStorage.removeItem('artisans');
+                artisans = [];
+                alert("تم مسح البيانات بنجاح");
+            }
+        }
+    </script>
+</body>
+</html>
